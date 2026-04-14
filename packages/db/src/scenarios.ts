@@ -1,7 +1,7 @@
 import { jstNow } from './utils.js';
 export type ScenarioTriggerType = 'friend_add' | 'tag_added' | 'manual';
 export type MessageType = 'text' | 'image' | 'flex';
-export type FriendScenarioStatus = 'active' | 'paused' | 'completed';
+export type FriendScenarioStatus = 'active' | 'paused' | 'completed' | 'processing';
 
 export interface Scenario {
   id: string;
@@ -390,10 +390,27 @@ export async function advanceFriendScenario(
       `UPDATE friend_scenarios
        SET current_step_order = ?,
            next_delivery_at = ?,
+           status = 'active',
            updated_at = ?
        WHERE id = ?`,
     )
     .bind(nextStepOrder, nextDeliveryAt ?? null, now, id)
+    .run();
+}
+
+export async function releaseProcessingScenario(
+  db: D1Database,
+  id: string,
+): Promise<void> {
+  const now = jstNow();
+  await db
+    .prepare(
+      `UPDATE friend_scenarios
+       SET status = 'active',
+           updated_at = ?
+       WHERE id = ? AND status = 'processing'`,
+    )
+    .bind(now, id)
     .run();
 }
 

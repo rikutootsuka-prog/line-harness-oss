@@ -6,6 +6,7 @@ import {
   completeFriendScenario,
   getFriendById,
   jstNow,
+  releaseProcessingScenario,
 } from '@line-crm/db';
 import type { LineClient } from '@line-crm/line-sdk';
 import type { Message } from '@line-crm/line-sdk';
@@ -122,6 +123,22 @@ export async function processStepDeliveries(
 
   for (let i = 0; i < dueFriendScenarios.length; i++) {
     const fs = dueFriendScenarios[i];
+
+    // Claim this record atomically to prevent duplicate delivery when multiple
+    // Cron instances run concurrently. Only the instance that flips status to
+    // 'processing' will proceed; others see changes === 0 and skip.
+    const claimed = await db
+      .prepare(
+        `UPDATE friend_scenarios SET status = 'processing', updated_at = ? WHERE id = ? AND status = 'active'`,
+      )
+      .bind(jstNow(), fs.id)
+      .run();
+
+    if (claimed.meta.changes === 0) {
+      // Another Cron instance already claimed this delivery — skip to avoid duplicates
+      continue;
+    }
+
     try {
       // Stealth: add small random delay between deliveries to avoid burst patterns
       if (i > 0) {
@@ -130,6 +147,8 @@ export async function processStepDeliveries(
       await processSingleDelivery(db, lineClient, fs, workerUrl);
     } catch (err) {
       console.error(`Error processing friend_scenario ${fs.id}:`, err);
+      // Rollback: restore 'active' so the step can be retried on the next Cron run
+      await releaseProcessingScenario(db, fs.id);
       // Continue with next one
     }
   }
