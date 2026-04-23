@@ -554,4 +554,85 @@ export const api = {
     regenerateKey: (id: string) =>
       fetchApi<ApiResponse<{ apiKey: string }>>(`/api/staff/${id}/regenerate-key`, { method: 'POST' }),
   },
+  dashboard: {
+    summary: (days = 30) =>
+      fetchApi<ApiResponse<DashboardSummary>>(`/api/dashboard/summary?days=${days}`),
+    friendsTimeseries: (days = 30) =>
+      fetchApi<ApiResponse<DashboardTimeseriesPoint[]>>(`/api/dashboard/friends-timeseries?days=${days}`),
+    clicksTop: (params: { days?: number; limit?: number } = {}) => {
+      const qs = new URLSearchParams()
+      if (params.days) qs.set('days', String(params.days))
+      if (params.limit) qs.set('limit', String(params.limit))
+      return fetchApi<ApiResponse<DashboardTopClick[]>>(`/api/dashboard/clicks-top?${qs.toString()}`)
+    },
+    scenarioProgress: () =>
+      fetchApi<ApiResponse<DashboardScenarioProgress[]>>('/api/dashboard/scenario-progress'),
+    refSources: (days = 30) =>
+      fetchApi<ApiResponse<DashboardRefSource[]>>(`/api/dashboard/ref-sources?days=${days}`),
+  },
+}
+
+export type DashboardSummary = {
+  windowDays: number
+  friends: {
+    total: number
+    blocked: number
+    blockRate: number
+    newInWindow: number
+    newDelta: number | null
+  }
+  scenarios: {
+    active: number
+    participants: number
+    status: { active: number; completed: number; paused: number; delivering: number; processing: number }
+    completionRate: number
+  }
+  messages: {
+    sentInWindow: number
+    sentDelta: number | null
+  }
+  clicks: {
+    total: number
+    uniqueClickers: number
+    clickRate: number
+    clicksDelta: number | null
+  }
+  resources: {
+    broadcasts: number
+    trackedLinks: number
+    webinarRegistrations: number
+    tags: number
+  }
+}
+
+export type DashboardTimeseriesPoint = {
+  date: string
+  adds: number
+  blocks: number
+  net: number
+}
+
+export type DashboardTopClick = {
+  id: string
+  name: string
+  originalUrl: string
+  clicks: number
+  uniqueClickers: number
+}
+
+export type DashboardScenarioProgress = {
+  id: string
+  name: string
+  isActive: boolean
+  stepCount: number
+  totalParticipants: number
+  status: { active: number; completed: number; paused: number; delivering: number; processing: number }
+  completionRate: number
+  activeByStep: { step: number; count: number }[]
+}
+
+export type DashboardRefSource = {
+  ref: string
+  friends: number
+  share: number
 }

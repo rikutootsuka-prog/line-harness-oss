@@ -44,6 +44,7 @@ import { autoReplies } from './routes/auto-replies.js';
 import { trafficPools } from './routes/traffic-pools.js';
 import { meetCallback } from './routes/meet-callback.js';
 import { messageTemplates } from './routes/message-templates.js';
+import { dashboard } from './routes/dashboard.js';
 
 export type Env = {
   Bindings: {
@@ -114,6 +115,7 @@ app.route('/', trafficPools);
 app.route('/', accountSettings);
 app.route('/', meetCallback);
 app.route('/', messageTemplates);
+app.route('/', dashboard);
 
 // Self-hosted QR code proxy — prevents leaking ref tokens to third-party services
 app.get('/api/qr', async (c) => {
@@ -154,6 +156,13 @@ app.get('/r/:ref', async (c) => {
         if (pool.liff_id) liffUrl = `https://liff.line.me/${pool.liff_id}`;
       }
     }
+  }
+
+  // Fallback: if LIFF_URL is not configured, redirect to LINE friend-add URL.
+  // This loses LIFF-based ref tracking but prevents 500 errors.
+  if (!liffUrl) {
+    console.warn(`[/r/:ref] LIFF_URL not set, falling back to basicId=266pvwqq for ref=${ref}`);
+    return c.redirect(`https://line.me/R/ti/p/@266pvwqq`);
   }
 
   // Build LIFF URL with params (direct link for Universal Link)
