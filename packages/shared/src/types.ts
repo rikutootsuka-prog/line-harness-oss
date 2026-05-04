@@ -25,8 +25,21 @@ export interface WebinarConfigEntry {
   updatedAt: string;
 }
 
+/** 信頼性ブロックの統計（★4） */
+export interface WebinarSocialProofStat {
+  label: string;
+  value: string;
+}
+
+/** 顧客の声カード（★4・最大2件） */
+export interface WebinarTestimonial {
+  quote: string;
+  author: string;
+}
+
 /** 視聴者向け公開設定（4ページUIが参照する集約形） */
 export interface WebinarPublicConfig {
+  // 既存
   title: string;
   description: string;
   videoUrl: string;
@@ -39,6 +52,34 @@ export interface WebinarPublicConfig {
   ogTitle: string;
   ogDescription: string;
   demoMode: boolean;
+  // ★2 タイミング連動 inline CTA（動画下に出現）
+  inlineCtaAtSeconds: number;
+  inlineCtaLabel: string;
+  inlineCtaUrl: string;
+  // ★3 視聴後X時間限定オファー
+  ctaWindowHours: number;
+  ctaWindowOffer: string;
+  // ★4 信頼性ブロック
+  socialProof: {
+    stat1: WebinarSocialProofStat;
+    stat2: WebinarSocialProofStat;
+    stat3: WebinarSocialProofStat;
+  };
+  testimonials: WebinarTestimonial[];
+  // ★5 カウントダウン中の事前資料 + LINE 友だち追加
+  prepResource: { label: string; url: string };
+  lineFriend: { label: string; url: string };
+}
+
+/** 視聴ページに流すチャット風メッセージ（★1・事前仕込み） */
+export interface WebinarChatMessage {
+  id: string;
+  timestampSec: number;
+  name: string;
+  comment: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** ウェビナー登録者 */

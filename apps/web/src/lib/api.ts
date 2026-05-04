@@ -33,6 +33,17 @@ export type WebinarConfigRow = {
   updated_at: string
 }
 
+/** Webinar chat message row from /api/webinar/chat-messages (D1直返しのため snake_case) */
+export type WebinarChatMessageRow = {
+  id: string
+  timestamp_sec: number
+  name: string
+  comment: string
+  is_active: number
+  created_at: string
+  updated_at: string
+}
+
 /** Webinar registration row from /api/webinar/registrations (D1直返しのため snake_case) */
 export type WebinarRegistrationRow = {
   id: string
@@ -623,6 +634,22 @@ export const api = {
       }),
     deleteRegistration: (id: string) =>
       fetchApi<ApiResponse<null>>(`/api/webinar/registrations/${id}`, { method: 'DELETE' }),
+    chat: {
+      list: () =>
+        fetchApi<ApiResponse<WebinarChatMessageRow[]>>('/api/webinar/chat-messages'),
+      create: (data: { timestampSec: number; name: string; comment: string; isActive?: boolean }) =>
+        fetchApi<ApiResponse<{ id: string }>>('/api/webinar/chat-messages', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      update: (id: string, data: Partial<{ timestampSec: number; name: string; comment: string; isActive: boolean }>) =>
+        fetchApi<ApiResponse<null>>(`/api/webinar/chat-messages/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(data),
+        }),
+      remove: (id: string) =>
+        fetchApi<ApiResponse<null>>(`/api/webinar/chat-messages/${id}`, { method: 'DELETE' }),
+    },
   },
 }
 

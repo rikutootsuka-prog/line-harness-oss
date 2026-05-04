@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { api } from '@/lib/api'
+import { api, type WebinarChatMessageRow } from '@/lib/api'
 import Header from '@/components/layout/header'
 
 interface ConfigEntry {
@@ -34,7 +34,7 @@ interface Stats {
   watchedLast30d: number
 }
 
-type Tab = 'overview' | 'config' | 'registrations'
+type Tab = 'overview' | 'config' | 'registrations' | 'chat'
 
 export default function WebinarAdminPage() {
   const [tab, setTab] = useState<Tab>('overview')
@@ -42,20 +42,29 @@ export default function WebinarAdminPage() {
   const [config, setConfig] = useState<ConfigEntry[]>([])
   const [configEdits, setConfigEdits] = useState<Record<string, string>>({})
   const [registrations, setRegistrations] = useState<Registration[]>([])
+  const [chatMessages, setChatMessages] = useState<WebinarChatMessageRow[]>([])
   const [loading, setLoading] = useState(false)
   const [savingConfig, setSavingConfig] = useState(false)
+
+  // 新規チャット追加用
+  const [newChatTimestamp, setNewChatTimestamp] = useState(0)
+  const [newChatName, setNewChatName] = useState('')
+  const [newChatComment, setNewChatComment] = useState('')
+  const [addingChat, setAddingChat] = useState(false)
 
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [statsRes, configRes, regRes] = await Promise.all([
+      const [statsRes, configRes, regRes, chatRes] = await Promise.all([
         api.webinar.getStats(),
         api.webinar.getConfig(),
         api.webinar.getRegistrations({ limit: 200 }),
+        api.webinar.chat.list(),
       ])
       if (statsRes.success) setStats(statsRes.data)
       if (configRes.success) setConfig(configRes.data)
       if (regRes.success) setRegistrations(regRes.data)
+      if (chatRes.success) setChatMessages(chatRes.data)
     } catch (e) {
       console.error('webinar load error', e)
     } finally {
@@ -79,21 +88,52 @@ export default function WebinarAdminPage() {
     }
   }
 
+  const addChatMessage = async () => {
+    if (!newChatName || !newChatComment) return
+    setAddingChat(true)
+    try {
+      await api.webinar.chat.create({
+        timestampSec: newChatTimestamp,
+        name: newChatName,
+        comment: newChatComment,
+        isActive: true,
+      })
+      setNewChatTimestamp(0)
+      setNewChatName('')
+      setNewChatComment('')
+      await loadAll()
+    } finally {
+      setAddingChat(false)
+    }
+  }
+
+  const toggleChatActive = async (msg: WebinarChatMessageRow) => {
+    await api.webinar.chat.update(msg.id, { isActive: !msg.is_active })
+    await loadAll()
+  }
+
+  const deleteChatMessage = async (id: string) => {
+    if (!confirm('このコメントを削除しますか？')) return
+    await api.webinar.chat.remove(id)
+    await loadAll()
+  }
+
   return (
     <div className="space-y-6">
       <Header title="ウェビナー" description="エバーグリーンウェビナーの設定・登録者管理" />
 
       <div className="border-b border-gray-200">
-        <nav className="flex gap-6">
+        <nav className="flex gap-6 overflow-x-auto">
           {[
             { id: 'overview', label: '概要' },
             { id: 'config', label: '設定' },
             { id: 'registrations', label: `登録者 (${registrations.length})` },
+            { id: 'chat', label: `チャット (${chatMessages.length})` },
           ].map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id as Tab)}
-              className={`py-3 border-b-2 text-sm font-medium ${
+              className={`py-3 border-b-2 text-sm font-medium whitespace-nowrap ${
                 tab === t.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500'
               }`}
             >
@@ -110,7 +150,10 @@ export default function WebinarAdminPage() {
           <Kpi label="総登録数" value={stats.totalRegistrations} />
           <Kpi label="視聴完了" value={stats.watched} />
           <Kpi label="視聴率" value={`${(stats.watchRate * 100).toFixed(1)}%`} />
-          <Kpi label="平均興味度" value={stats.avgInterestLevel !== null ? stats.avgInterestLevel.toFixed(2) : '-'} />
+          <Kpi
+            label="平均興味度"
+            value={stats.avgInterestLevel !== null ? stats.avgInterestLevel.toFixed(2) : '-'}
+          />
           <Kpi label="直近30日 登録" value={stats.registrationsLast30d} />
           <Kpi label="直近30日 視聴" value={stats.watchedLast30d} />
           <Kpi label="メインCTAクリック" value={stats.ctaClickBreakdown.main} />
@@ -130,7 +173,9 @@ export default function WebinarAdminPage() {
                 <input
                   type="text"
                   defaultValue={entry.value}
-                  onChange={(e) => setConfigEdits((prev) => ({ ...prev, [entry.key]: e.target.value }))}
+                  onChange={(e) =>
+                    setConfigEdits((prev) => ({ ...prev, [entry.key]: e.target.value }))
+                  }
                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
                 />
               </div>
@@ -162,10 +207,14 @@ export default function WebinarAdminPage() {
             <tbody>
               {registrations.map((r) => (
                 <tr key={r.id} className="border-t border-gray-100">
-                  <td className="px-3 py-2 text-xs text-gray-500">{r.created_at?.slice(0, 16).replace('T', ' ')}</td>
+                  <td className="px-3 py-2 text-xs text-gray-500">
+                    {r.created_at?.slice(0, 16).replace('T', ' ')}
+                  </td>
                   <td className="px-3 py-2">{r.name}</td>
                   <td className="px-3 py-2 text-gray-600">{r.company || '-'}</td>
-                  <td className="px-3 py-2 text-xs">{r.scheduled_at?.slice(0, 16).replace('T', ' ')}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {r.scheduled_at?.slice(0, 16).replace('T', ' ')}
+                  </td>
                   <td className="px-3 py-2">
                     <StatusBadge status={r.status} />
                   </td>
@@ -181,6 +230,107 @@ export default function WebinarAdminPage() {
               )}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && tab === 'chat' && (
+        <div className="space-y-4">
+          {/* 追加フォーム */}
+          <div className="bg-white rounded-lg border border-gray-200 p-4">
+            <p className="text-sm font-medium text-gray-700 mb-3">仕込みコメントを追加</p>
+            <p className="text-xs text-gray-500 mb-4">
+              動画開始からの秒数で表示されるコメントを事前に登録します。同業者の経営者名で7-10件仕込むのが推奨。
+            </p>
+            <div className="grid grid-cols-12 gap-2">
+              <input
+                type="number"
+                placeholder="秒"
+                value={newChatTimestamp || ''}
+                onChange={(e) => setNewChatTimestamp(Number(e.target.value) || 0)}
+                className="col-span-2 px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="text"
+                placeholder="名前（例: ○○工務店 田中）"
+                maxLength={100}
+                value={newChatName}
+                onChange={(e) => setNewChatName(e.target.value)}
+                className="col-span-3 px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="text"
+                placeholder="コメント"
+                maxLength={500}
+                value={newChatComment}
+                onChange={(e) => setNewChatComment(e.target.value)}
+                className="col-span-5 px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                onClick={addChatMessage}
+                disabled={addingChat || !newChatName || !newChatComment}
+                className="col-span-2 px-3 py-2 bg-blue-600 text-white rounded text-sm font-medium disabled:opacity-50"
+              >
+                {addingChat ? '追加中...' : '追加'}
+              </button>
+            </div>
+          </div>
+
+          {/* 一覧 */}
+          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+            <table className="min-w-full text-sm">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium text-gray-700 w-20">時刻</th>
+                  <th className="px-3 py-2 text-left font-medium text-gray-700 w-48">名前</th>
+                  <th className="px-3 py-2 text-left font-medium text-gray-700">コメント</th>
+                  <th className="px-3 py-2 text-left font-medium text-gray-700 w-20">表示</th>
+                  <th className="px-3 py-2 text-left font-medium text-gray-700 w-16"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {chatMessages.map((m) => {
+                  const min = Math.floor(m.timestamp_sec / 60)
+                  const sec = m.timestamp_sec % 60
+                  return (
+                    <tr key={m.id} className="border-t border-gray-100">
+                      <td className="px-3 py-2 text-xs tabular-nums text-gray-600">
+                        {min}:{String(sec).padStart(2, '0')}
+                      </td>
+                      <td className="px-3 py-2">{m.name}</td>
+                      <td className="px-3 py-2 text-gray-700">{m.comment}</td>
+                      <td className="px-3 py-2">
+                        <button
+                          onClick={() => toggleChatActive(m)}
+                          className={`px-2 py-0.5 rounded text-xs ${
+                            m.is_active
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-gray-100 text-gray-500'
+                          }`}
+                        >
+                          {m.is_active ? 'ON' : 'OFF'}
+                        </button>
+                      </td>
+                      <td className="px-3 py-2">
+                        <button
+                          onClick={() => deleteChatMessage(m.id)}
+                          className="text-xs text-red-600 hover:text-red-800"
+                        >
+                          削除
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {chatMessages.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-8 text-center text-gray-400 text-sm">
+                      まだコメントが登録されていません
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
