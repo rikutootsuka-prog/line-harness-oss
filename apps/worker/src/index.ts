@@ -45,6 +45,7 @@ import { trafficPools } from './routes/traffic-pools.js';
 import { meetCallback } from './routes/meet-callback.js';
 import { messageTemplates } from './routes/message-templates.js';
 import { dashboard } from './routes/dashboard.js';
+import { webinar } from './routes/webinar.js';
 
 export type Env = {
   Bindings: {
@@ -116,6 +117,7 @@ app.route('/', accountSettings);
 app.route('/', meetCallback);
 app.route('/', messageTemplates);
 app.route('/', dashboard);
+app.route('/', webinar);
 
 // Self-hosted QR code proxy — prevents leaking ref tokens to third-party services
 app.get('/api/qr', async (c) => {

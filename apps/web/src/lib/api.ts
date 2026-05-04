@@ -23,7 +23,31 @@ import type {
   AccountHealthLog,
   AccountMigration,
   StaffMember,
+  WebinarStats,
 } from '@line-crm/shared'
+
+/** Webinar config row from /api/webinar/config (D1直返しのため snake_case) */
+export type WebinarConfigRow = {
+  key: string
+  value: string
+  updated_at: string
+}
+
+/** Webinar registration row from /api/webinar/registrations (D1直返しのため snake_case) */
+export type WebinarRegistrationRow = {
+  id: string
+  friend_id: string | null
+  email: string
+  name: string
+  company: string | null
+  scheduled_at: string
+  status: string
+  ref: string | null
+  user_agent: string | null
+  ip_hash: string | null
+  created_at: string
+  updated_at: string
+}
 
 import type { Broadcast } from '@line-crm/shared'
 
@@ -569,6 +593,36 @@ export const api = {
       fetchApi<ApiResponse<DashboardScenarioProgress[]>>('/api/dashboard/scenario-progress'),
     refSources: (days = 30) =>
       fetchApi<ApiResponse<DashboardRefSource[]>>(`/api/dashboard/ref-sources?days=${days}`),
+  },
+  webinar: {
+    getStats: () =>
+      fetchApi<ApiResponse<WebinarStats>>('/api/webinar/stats'),
+    getConfig: () =>
+      fetchApi<ApiResponse<WebinarConfigRow[]>>('/api/webinar/config'),
+    updateConfig: (entries: Record<string, string>) =>
+      fetchApi<ApiResponse<{ updated: number }>>('/api/webinar/config', {
+        method: 'PATCH',
+        body: JSON.stringify({ entries }),
+      }),
+    getRegistrations: (params: { limit?: number; status?: string } = {}) => {
+      const qs = new URLSearchParams()
+      if (params.limit) qs.set('limit', String(params.limit))
+      if (params.status) qs.set('status', params.status)
+      return fetchApi<ApiResponse<WebinarRegistrationRow[]>>(
+        `/api/webinar/registrations${qs.toString() ? `?${qs.toString()}` : ''}`,
+      )
+    },
+    getRegistration: (id: string) =>
+      fetchApi<ApiResponse<{ registration: WebinarRegistrationRow; viewLog: unknown; survey: unknown }>>(
+        `/api/webinar/registrations/${id}`,
+      ),
+    updateRegistration: (id: string, data: { status: string }) =>
+      fetchApi<ApiResponse<null>>(`/api/webinar/registrations/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    deleteRegistration: (id: string) =>
+      fetchApi<ApiResponse<null>>(`/api/webinar/registrations/${id}`, { method: 'DELETE' }),
   },
 }
 

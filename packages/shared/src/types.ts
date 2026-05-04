@@ -7,6 +7,107 @@
 // IDと日付は TEXT で格納するため string 型を使用する
 // =============================================================================
 
+// =============================================================================
+// ウェビナー (Webinar) — エバーグリーンウェビナー機能 v2
+// 関連: BAA事業サポートスキル/baa/initiatives/2026-05-04-evergreen-webinar-rebuild.md
+// =============================================================================
+
+/** ウェビナー登録ステータス */
+export type WebinarRegistrationStatus = "registered" | "watched" | "no_show" | "cancelled";
+
+/** アンケのCTAクリック先 */
+export type WebinarCtaClicked = "main" | "sub" | "none";
+
+/** ウェビナー設定値（KV形式の生レコード） */
+export interface WebinarConfigEntry {
+  key: string;
+  value: string;
+  updatedAt: string;
+}
+
+/** 視聴者向け公開設定（4ページUIが参照する集約形） */
+export interface WebinarPublicConfig {
+  title: string;
+  description: string;
+  videoUrl: string;
+  videoDurationSeconds: number;
+  mainCtaLabel: string;
+  mainCtaUrl: string;
+  subCtaLabel: string;
+  subCtaUrl: string;
+  ogImageUrl: string;
+  ogTitle: string;
+  ogDescription: string;
+  demoMode: boolean;
+}
+
+/** ウェビナー登録者 */
+export interface WebinarRegistration {
+  id: string;
+  friendId: string | null;
+  email: string;
+  name: string;
+  company: string | null;
+  scheduledAt: string;
+  status: WebinarRegistrationStatus;
+  ref: string | null;
+  userAgent: string | null;
+  ipHash: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** ウェビナー視聴ログ（1 registration : 1 view_log） */
+export interface WebinarViewLog {
+  id: string;
+  registrationId: string;
+  watchedSeconds: number;
+  lastPositionSeconds: number;
+  isCompleted: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** ウェビナーアンケ回答 */
+export interface WebinarSurvey {
+  id: string;
+  registrationId: string;
+  interestLevel: number | null;
+  comment: string | null;
+  ctaClicked: WebinarCtaClicked | null;
+  createdAt: string;
+}
+
+/** 登録APIへの入力（公開フォームから受け取る） */
+export interface WebinarRegisterInput {
+  name: string;
+  email: string;
+  company?: string;
+  scheduledAt: string;
+  ref?: string;
+  friendId?: string;
+}
+
+/** 管理画面ダッシュボード用統計 */
+export interface WebinarStats {
+  totalRegistrations: number;
+  watched: number;
+  noShow: number;
+  cancelled: number;
+  watchRate: number;
+  surveyResponseRate: number;
+  avgInterestLevel: number | null;
+  ctaClickBreakdown: {
+    main: number;
+    sub: number;
+    none: number;
+  };
+  registrationsLast30d: number;
+  watchedLast30d: number;
+}
+
 // -----------------------------------------------------------------------------
 // 友だち (Friend)
 // -----------------------------------------------------------------------------
